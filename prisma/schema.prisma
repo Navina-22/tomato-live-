@@ -1,0 +1,156 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  RESTAURANT
+  RIDER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  READY
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?  @unique
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  restaurant Restaurant?
+  rider      RiderProfile?
+  orders     Order[]
+}
+
+model Restaurant {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  latitude  Float
+  longitude Float
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  ownerId String @unique
+  owner   User   @relation(fields: [ownerId], references: [id])
+
+  orders Order[]
+}
+
+model RiderProfile {
+  id          String   @id @default(uuid())
+  isAvailable Boolean  @default(true)
+  capacity    Int      @default(2)
+  lastSeen    DateTime?
+  createdAt   DateTime @default(now())
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+
+  offers   RiderOffer[]
+  locations RiderLocation[]
+  orders   Order[]
+}
+
+model Order {
+  id           String      @id @default(uuid())
+  status       OrderStatus @default(PLACED)
+  total        Decimal     @db.Decimal(10, 2)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  customerId   String
+  restaurantId String
+  riderId      String?
+
+  customer   User          @relation(fields: [customerId], references: [id])
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id])
+  rider      RiderProfile? @relation(fields: [riderId], references: [id])
+
+  payment Payment?
+  offers  RiderOffer[]
+
+  @@index([status])
+  @@index([riderId])
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  orderId   String        @unique
+  amount    Decimal       @db.Decimal(10, 2)
+  status    PaymentStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model PaymentWebhookEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}
+
+model IdempotencyKey {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  orderId   String?
+  createdAt DateTime @default(now())
+}
+
+model RiderOffer {
+  id        String      @id @default(uuid())
+  orderId   String
+  riderId   String
+  status    OfferStatus @default(PENDING)
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+
+  order Order        @relation(fields: [orderId], references: [id])
+  rider RiderProfile @relation(fields: [riderId], references: [id])
+
+  @@unique([orderId, riderId])
+  @@index([riderId, status])
+}
+
+model RiderLocation {
+  id        String   @id @default(uuid())
+  riderId   String
+  latitude  Float
+  longitude Float
+  createdAt DateTime @default(now())
+
+  rider RiderProfile @relation(fields: [riderId], references: [id])
+
+  @@index([riderId, createdAt])
+}

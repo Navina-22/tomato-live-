@@ -158,7 +158,7 @@ Payment verification is required before order acceptance.
 
 ## 👩‍💻 Developer
 
-**Navina A. S.**
+**Navina A S**
 
 B.Tech Information Technology
 
